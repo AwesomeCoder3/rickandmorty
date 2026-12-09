@@ -26,9 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -37,16 +35,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
-import com.example.rickandmorty.data.remote.dto.CharacterDto
+import com.example.rickandmorty.data.remote.dto.Character
 import com.example.rickandmorty.presentation.viewmodel.CharacterViewModel
+import com.example.rickandmorty.presentation.viewmodel.ScreenState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CharacterScreen(viewModel: CharacterViewModel) {
-    val characters by viewModel.characters.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val error by viewModel.error.collectAsState()
-    var searchQuery by remember { mutableStateOf("") }
+    val screenState by viewModel.screenState.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
     val focusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
 
@@ -58,7 +55,8 @@ fun CharacterScreen(viewModel: CharacterViewModel) {
     }
 
     LaunchedEffect(reachedBottom) {
-        if (reachedBottom && viewModel.hasMore()) {
+        val state = screenState
+        if (reachedBottom && state is ScreenState.Success && state.hasMore) {
             viewModel.loadCharacters()
         }
     }
@@ -71,43 +69,46 @@ fun CharacterScreen(viewModel: CharacterViewModel) {
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             TextField(
                 value = searchQuery,
-                onValueChange = { searchQuery = it },
+                onValueChange = { viewModel.onSearchQueryChanged(it) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 placeholder = { Text("Search characters...") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(
-                    onSearch = {
-                        viewModel.search(searchQuery.ifBlank { null })
-                        focusManager.clearFocus()
-                    }
+                    onSearch = { focusManager.clearFocus() }
                 )
             )
 
             Box(modifier = Modifier.fillMaxSize()) {
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                    items(characters, key = { it.id }) { character ->
-                        CharacterCard(character)
+                when (val state = screenState) {
+                    is ScreenState.Loading -> {
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                     }
+                    is ScreenState.Error -> {
+                        Text(
+                            text = state.message,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.align(Alignment.Center).padding(16.dp)
+                        )
+                    }
+                    is ScreenState.Success -> {
+                        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                            items(state.characters, key = { it.id }) { character ->
+                                CharacterCard(character)
+                            }
 
-                    if (isLoading) {
-                        item {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator()
+                            if (state.hasMore) {
+                                item {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator()
+                                    }
+                                }
                             }
                         }
                     }
-                }
-
-                if (error != null && characters.isEmpty()) {
-                    Text(
-                        text = error ?: "",
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.align(Alignment.Center).padding(16.dp)
-                    )
                 }
             }
         }
@@ -116,7 +117,7 @@ fun CharacterScreen(viewModel: CharacterViewModel) {
 
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
-fun CharacterCard(character: CharacterDto) {
+fun CharacterCard(character: Character) {
     Card(
         modifier = Modifier
             .fillMaxWidth()

@@ -1,7 +1,7 @@
 package com.example.rickandmorty.data.remote.api
 
-import com.example.rickandmorty.data.remote.dto.CharacterDto
-import com.example.rickandmorty.data.remote.dto.CharacterResponseDto
+import com.example.rickandmorty.data.remote.dto.Character
+import com.example.rickandmorty.data.remote.dto.CharacterResponse
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -13,13 +13,13 @@ interface RickAndMortyApi {
     suspend fun getCharacters(
         @Query("page") page: Int = 1,
         @Query("name") name: String? = null
-    ): CharacterResponseDto
+    ): CharacterResponse
 
     @GET
-    suspend fun getCharactersByUrl(@Url url: String): CharacterResponseDto
+    suspend fun getCharactersByUrl(@Url url: String): CharacterResponse
 
     @GET("character/{id}")
-    suspend fun getCharacter(@Path("id") id: Int): CharacterDto
+    suspend fun getCharacter(@Path("id") id: Int): Character
 
     companion object {
         const val BASE_URL = "https://rickandmortyapi.com/api/"
